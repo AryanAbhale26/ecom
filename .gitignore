@@ -1,0 +1,133 @@
+# =============================================================================
+# Secrets & credentials — never commit these.
+# Commit *.example templates with placeholder values instead.
+# =============================================================================
+
+# Environment files (any folder, any variant) — but keep templates
+.env
+.env.*
+*.env
+!.env.example
+!*.env.example
+!.env.sample
+
+# Exported API keys / credentials (e.g. Razorpay-keys.csv, AWS credentials.csv)
+*keys*.csv
+*-keys.*
+*credentials*.csv
+credentials.json
+*credentials.json
+service-account*.json
+*.secrets.json
+secrets.json
+
+# Private keys & certificates bundles
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+*.ppk
+
+# Cloud / cluster access
+.aws/
+.azure/
+.gcloud/
+*.kubeconfig
+kubeconfig
+.kube/
+
+# Kubernetes secret manifests (keep *.example.yml templates)
+gitops/secrets.yml
+*.secret.yml
+*.secret.yaml
+**/secrets/
+!**/secrets/*.example.*
+
+# Claude Code: personal local settings (shared settings.json is fine to commit)
+.claude/settings.local.json
+
+# =============================================================================
+# Terraform
+# =============================================================================
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+# Variable files that commonly hold secrets. terraform.tfvars is committed on
+# purpose (it holds only non-secret settings) — keep secrets out of it.
+*.auto.tfvars
+*.auto.tfvars.json
+secret*.tfvars
+*.secret.tfvars
+# Keep: .terraform.lock.hcl (pins provider versions)
+
+# =============================================================================
+# Node / frontend
+# =============================================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnp
+.pnp.js
+build/
+dist/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# =============================================================================
+# Python (aiops-assistant)
+# =============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+.venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+
+# =============================================================================
+# Logs, temp, local databases
+# =============================================================================
+*.log
+logs/
+*.tmp
+*.temp
+*.pid
+*.sqlite
+*.sqlite3
+*.db
+
+# =============================================================================
+# Editors & OS
+# =============================================================================
+.idea/
+*.swp
+*.swo
+*~
+.vscode/*
+# Shared workspace settings (TypeScript version etc.) are safe to commit
+!.vscode/settings.json
+!.vscode/extensions.json
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
