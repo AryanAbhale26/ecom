@@ -1,0 +1,103 @@
+import React, { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { orderService, PlacedOrder } from '../../services/orderService';
+import { apiError } from '../../services/paymentService';
+import { formatPrice } from '../../components/runway/utils';
+
+const OrderConfirmation: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const [order, setOrder] = useState<PlacedOrder | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    orderService
+      .getOrderById(id)
+      .then(o => !cancelled && setOrder(o))
+      .catch(err => !cancelled && setError(apiError(err, 'We couldn’t load this order.')));
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  if (error) {
+    return (
+      <div className="mx-auto max-w-[640px] py-20 font-rw text-[#151413]">
+        <h1 className="m-0 text-[34px] font-normal">Order not found</h1>
+        <p className="m-0 mt-4 text-[13px] text-[#66625c]">{error}</p>
+        <Link to="/" className="mt-8 inline-block text-[13px] text-[#151413] underline underline-offset-4">Back to the store</Link>
+      </div>
+    );
+  }
+
+  if (!order) {
+    return <p className="mx-auto max-w-[640px] py-20 font-rw text-[13px] text-[#66625c]" aria-busy="true">Loading your order…</p>;
+  }
+
+  const paid = order.paymentStatus === 'paid';
+  const ref = order.id.slice(0, 8).toUpperCase();
+  const a = order.shippingAddress;
+
+  return (
+    <div className="mx-auto max-w-[640px] py-12 font-rw text-[#151413] min-[750px]:py-20">
+      <h1 className="m-0 text-[34px] font-normal leading-tight tracking-[-0.02em] min-[750px]:text-[46px]">
+        {paid ? 'Thank you. Your order is confirmed.' : 'Your order is saved, but not paid yet.'}
+      </h1>
+      <p className="m-0 mt-5 max-w-[52ch] text-[13px] leading-relaxed text-[#66625c]">
+        {paid
+          ? `Order ${ref} is paid. We’ll email ${a?.email ?? 'you'} when it ships.`
+          : `Order ${ref} is waiting for payment. Open your bag and check out again to pay for it.`}
+      </p>
+
+      <ul className="m-0 mt-10 list-none border-0 border-t border-solid border-[#c8c8c8] p-0">
+        {order.items.map(item => (
+          <li key={item.id} className="flex justify-between gap-6 border-0 border-b border-solid border-[#e4e4e4] py-4 text-[13px]">
+            <span>
+              <span className="font-medium">{item.productName}</span>
+              <span className="block text-[12px] text-[#66625c]">
+                {item.size ? `Size ${item.size}, ` : ''}quantity {item.quantity}
+              </span>
+            </span>
+            <span>{formatPrice(item.price * item.quantity)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <dl className="m-0 mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-[13px]">
+        {order.subtotalAmount !== undefined && (
+          <>
+            <dt className="text-[#66625c]">Subtotal</dt>
+            <dd className="m-0 text-right">{formatPrice(order.subtotalAmount)}</dd>
+            <dt className="text-[#66625c]">Shipping</dt>
+            <dd className="m-0 text-right">{order.shippingAmount ? formatPrice(order.shippingAmount) : 'Free'}</dd>
+            <dt className="text-[#66625c]">Tax</dt>
+            <dd className="m-0 text-right">{formatPrice(order.taxAmount ?? 0)}</dd>
+          </>
+        )}
+        <dt className="mt-2 text-[16px]">{paid ? 'Paid' : 'Total due'}</dt>
+        <dd className="m-0 mt-2 text-right text-[16px]">{formatPrice(order.totalAmount)}</dd>
+      </dl>
+
+      {a && (
+        <div className="mt-10 text-[13px] leading-relaxed">
+          <h2 className="m-0 mb-2 text-[16px] font-normal">Shipping to</h2>
+          <p className="m-0 text-[#66625c]">
+            {a.fullName}
+            <br />
+            {a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}
+          </p>
+        </div>
+      )}
+
+      <div className="mt-12 flex flex-wrap gap-6 text-[13px]">
+        <Link to="/" className="bg-[#151413] px-6 py-3.5 font-medium text-white no-underline">Keep shopping</Link>
+        {!paid && (
+          <Link to="/cart" className="self-center text-[#151413] underline underline-offset-4">Open your bag</Link>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default OrderConfirmation;
