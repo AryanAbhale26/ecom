@@ -1,0 +1,13 @@
+# Keep secrets, dependencies and local build output out of the Docker build context.
+.env
+.env.*
+!.env.example
+node_modules
+dist
+npm-debug.log*
+*.log
+.git
+.gitignore
+Dockerfile
+.dockerignore
+coverage
