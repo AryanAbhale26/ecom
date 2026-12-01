@@ -1,0 +1,9 @@
+node_modules
+build
+.git
+# Secrets must never be baked into the image
+.env
+.env.*
+!.env.example
+*.log
+coverage
