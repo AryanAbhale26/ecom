@@ -115,7 +115,7 @@ const Checkout: React.FC = () => {
         description: `Order ${orderId.slice(0, 8).toUpperCase()}`,
         prefill: { name: address.fullName, email: address.email, contact: address.phone },
         notes: { orderId },
-        theme: { color: '#151413' },
+        theme: { color: '#cc785c' },
         // UPI first, then Razorpay's other methods (cards, netbanking, wallets). UPI needs INR.
         config: {
           display: {
@@ -170,12 +170,12 @@ const Checkout: React.FC = () => {
 
   if (items.length === 0 && stage === 'idle') {
     return (
-      <div className="mx-auto max-w-[560px] py-24 font-rw text-[#151413]">
-        <h1 className="m-0 text-[34px] font-normal leading-none tracking-[-0.02em]">Your bag is empty</h1>
-        <p className="m-0 mt-4 text-[13px] leading-relaxed text-[#66625c]">Add a piece from the runway or the shop, then come back to check out.</p>
+      <div className="mx-auto max-w-[560px] py-24 font-rw text-[#141413]">
+        <h1 className="m-0 font-serif text-[34px] font-normal leading-none tracking-[-0.02em]">Your bag is empty</h1>
+        <p className="m-0 mt-4 text-[13px] leading-relaxed text-[#6c6a64]">Add a piece from the runway or the shop, then come back to check out.</p>
         <div className="mt-8 flex gap-6 text-[13px]">
-          <Link to="/" className="bg-[#151413] px-6 py-3.5 font-medium text-white no-underline">Try the look</Link>
-          <Link to="/products" className="self-center text-[#151413] underline underline-offset-4">Browse the shop</Link>
+          <Link to="/" className="rounded-md bg-coral px-5 py-3 text-[14px] font-medium text-white no-underline hover:bg-coral-active">Try the look</Link>
+          <Link to="/products" className="self-center text-[#141413] underline underline-offset-4">Browse the shop</Link>
         </div>
       </div>
     );
@@ -188,8 +188,8 @@ const Checkout: React.FC = () => {
     `Pay ${formatPrice(pricing.total)}`;
 
   return (
-    <div className="mx-auto max-w-[1120px] font-rw text-[#151413]">
-      <h1 className="m-0 pt-6 text-[34px] font-normal leading-none tracking-[-0.02em] min-[750px]:text-[46px]">Checkout</h1>
+    <div className="mx-auto max-w-[1120px] font-rw text-[#141413]">
+      <h1 className="m-0 font-serif pt-6 text-[34px] font-normal leading-none tracking-[-0.02em] min-[750px]:text-[48px]">Checkout</h1>
 
       <div className="mt-10 grid gap-12 min-[900px]:grid-cols-[minmax(0,1fr)_400px] min-[900px]:gap-16">
         {/* ---------- Details ---------- */}
@@ -208,15 +208,15 @@ const Checkout: React.FC = () => {
 
         {/* ---------- Summary ---------- */}
         <aside aria-labelledby="summary-heading" className="min-[900px]:sticky min-[900px]:top-6 min-[900px]:self-start">
-          <div className="border border-solid border-[#c8c8c8] p-6">
+          <div className="rounded-lg border border-solid border-[#e6dfd8] p-8 max-[749px]:p-6">
             <h2 id="summary-heading" className="m-0 text-[18px] font-normal">Order summary</h2>
             <ul className="m-0 mt-5 list-none p-0">
               {items.map(item => (
-                <li key={item.lineId} className="flex gap-4 border-0 border-t border-solid border-[#e4e4e4] py-4 first:border-t-0 first:pt-0">
-                  <img src={item.imageUrl} alt="" className="h-20 w-16 flex-none bg-[#f3f3f2] object-cover" />
+                <li key={item.lineId} className="flex gap-4 border-0 border-t border-solid border-[#ebe6df] py-4 first:border-t-0 first:pt-0">
+                  <img src={item.imageUrl} alt="" className="h-20 w-16 flex-none bg-[#efe9de] object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="m-0 text-[13px] font-medium leading-snug">{item.name}</p>
-                    <p className="m-0 mt-1 text-[12px] text-[#66625c]">
+                    <p className="m-0 mt-1 text-[12px] text-[#6c6a64]">
                       {item.size ? `Size ${item.size}, ` : ''}quantity {item.quantity}
                     </p>
                   </div>
@@ -225,12 +225,12 @@ const Checkout: React.FC = () => {
               ))}
             </ul>
 
-            <dl className="m-0 mt-2 grid grid-cols-[1fr_auto] gap-y-2 border-0 border-t border-solid border-[#c8c8c8] pt-4 text-[13px]">
-              <dt className="text-[#66625c]">Subtotal</dt>
+            <dl className="m-0 mt-2 grid grid-cols-[1fr_auto] gap-y-2 border-0 border-t border-solid border-[#e6dfd8] pt-4 text-[13px]">
+              <dt className="text-[#6c6a64]">Subtotal</dt>
               <dd className="m-0 text-right">{formatPrice(pricing.subtotal)}</dd>
-              <dt className="text-[#66625c]">Shipping</dt>
+              <dt className="text-[#6c6a64]">Shipping</dt>
               <dd className="m-0 text-right">{pricing.shipping === 0 ? 'Free' : formatPrice(pricing.shipping)}</dd>
-              <dt className="text-[#66625c]">Tax (8%)</dt>
+              <dt className="text-[#6c6a64]">Tax (8%)</dt>
               <dd className="m-0 text-right">{formatPrice(pricing.tax)}</dd>
               <dt className="mt-2 text-[16px]">Total</dt>
               <dd className="m-0 mt-2 text-right text-[16px]">{formatPrice(pricing.total)}</dd>
@@ -240,7 +240,7 @@ const Checkout: React.FC = () => {
               type="submit"
               form="checkout-form"
               disabled={busy}
-              className="mt-6 flex min-h-[56px] w-full cursor-pointer appearance-none items-center justify-center border-0 bg-[#151413] px-4 font-rw text-[13px] font-medium tracking-[0.02em] text-white transition-colors hover:bg-black disabled:cursor-wait disabled:bg-[#3a3836] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#151413]"
+              className="mt-6 flex min-h-[56px] w-full cursor-pointer appearance-none items-center justify-center rounded-md border-0 bg-coral px-4 font-rw text-[13px] font-medium tracking-[0.02em] text-white transition-colors hover:bg-coral-active disabled:cursor-wait disabled:bg-coral-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
             >
               {buttonLabel}
             </button>
@@ -248,15 +248,15 @@ const Checkout: React.FC = () => {
             <p
               role={message?.tone === 'error' ? 'alert' : 'status'}
               aria-live="polite"
-              className={`m-0 mt-4 text-[12px] leading-relaxed ${message ? '' : 'hidden'} ${message?.tone === 'error' ? 'text-[#b42318]' : 'text-[#151413]'}`}
+              className={`m-0 mt-4 text-[12px] leading-relaxed ${message ? '' : 'hidden'} ${message?.tone === 'error' ? 'text-[#c64545]' : 'text-[#141413]'}`}
             >
               {message?.text}
             </p>
-            <p className="m-0 mt-4 text-[12px] leading-relaxed text-[#66625c]">
+            <p className="m-0 mt-4 text-[12px] leading-relaxed text-[#6c6a64]">
               You’ll pay in Razorpay’s secure window. Card details never touch this site.
             </p>
           </div>
-          <Link to="/cart" className="mt-4 inline-block text-[12px] text-[#151413] underline underline-offset-4">
+          <Link to="/cart" className="mt-4 inline-block text-[12px] text-[#141413] underline underline-offset-4">
             Edit bag
           </Link>
         </aside>
@@ -276,7 +276,7 @@ const Input: React.FC<InputProps> = ({ f, value, error, onChange }) => {
   const id = `co-${f.name}`;
   return (
     <div className={f.half ? 'col-span-2 min-[480px]:col-span-1' : 'col-span-2'}>
-      <label htmlFor={id} className="mb-2 block text-[12px] text-[#66625c]">
+      <label htmlFor={id} className="mb-2 block text-[12px] text-[#6c6a64]">
         {f.label}
       </label>
       <input
@@ -289,12 +289,12 @@ const Input: React.FC<InputProps> = ({ f, value, error, onChange }) => {
         onChange={onChange}
         aria-invalid={!!error}
         aria-describedby={error ? `${id}-err` : undefined}
-        className={`box-border h-12 w-full rounded-none border border-solid bg-white px-3.5 font-rw text-[14px] text-[#151413] outline-none transition-colors focus:border-[#151413] disabled:bg-[#f7f7f6] ${
-          error ? 'border-[#b42318]' : 'border-[#c8c8c8]'
+        className={`box-border h-12 w-full rounded-md border border-solid bg-canvas px-3.5 font-rw text-[14px] text-[#141413] outline-none transition-colors focus:border-coral focus:shadow-[0_0_0_3px_rgba(204,120,92,0.15)] disabled:bg-[#f5f0e8] ${
+          error ? 'border-[#c64545]' : 'border-[#e6dfd8]'
         }`}
       />
       {error && (
-        <p id={`${id}-err`} className="m-0 mt-1.5 text-[12px] text-[#b42318]">
+        <p id={`${id}-err`} className="m-0 mt-1.5 text-[12px] text-[#c64545]">
           {error}
         </p>
       )}
