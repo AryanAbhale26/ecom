@@ -77,8 +77,8 @@ const Profile: React.FC = () => {
                   height: 120,
                   mx: 'auto',
                   mb: 2,
-                  backgroundColor: '#d4af37',
-                  color: '#1a1a1a',
+                  backgroundColor: '#cc785c',
+                  color: '#ffffff',
                   fontSize: '3rem',
                   fontWeight: 600,
                 }}

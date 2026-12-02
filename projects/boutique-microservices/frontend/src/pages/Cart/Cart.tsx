@@ -54,7 +54,7 @@ const Cart: React.FC = () => {
     return (
       <Container maxWidth="md">
         <Box sx={{ py: 8, textAlign: 'center' }}>
-          <ShoppingBagIcon sx={{ fontSize: 80, color: '#d4af37', mb: 3 }} />
+          <ShoppingBagIcon sx={{ fontSize: 80, color: '#cc785c', mb: 3 }} />
           <Typography variant="h3" component="h1" gutterBottom>
             Your Cart is Empty
           </Typography>
@@ -103,7 +103,7 @@ const Cart: React.FC = () => {
                             height: 120,
                             objectFit: 'cover',
                             borderRadius: 2,
-                            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                            boxShadow: 'none',
                           }}
                           image={item.imageUrl}
                           alt={item.name}
@@ -180,7 +180,7 @@ const Cart: React.FC = () => {
                             color="error"
                             sx={{
                               '&:hover': {
-                                backgroundColor: 'rgba(211, 47, 47, 0.04)',
+                                backgroundColor: 'rgba(198, 69, 69, 0.06)',
                               },
                             }}
                           >
@@ -253,7 +253,7 @@ const Cart: React.FC = () => {
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>
                     Total:
                   </Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 700, color: '#d4af37' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 500, color: '#141413' }}>
                     ₹{finalTotal.toFixed(2)}
                   </Typography>
                 </Box>
