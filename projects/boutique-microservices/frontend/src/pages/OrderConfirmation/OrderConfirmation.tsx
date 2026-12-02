@@ -81,11 +81,12 @@ const OrderConfirmation: React.FC = () => {
 
       {a && (
         <div className="mt-10 text-[13px] leading-relaxed">
-          <h2 className="m-0 mb-2 text-[16px] font-normal">Shipping to</h2>
+          <h2 className="m-0 mb-2 text-[16px] font-normal">{a.street ? 'Shipping to' : 'Receipt sent to'}</h2>
           <p className="m-0 text-[#6c6a64]">
             {a.fullName}
             <br />
-            {a.street}, {a.city}, {a.state} {a.zipCode}, {a.country}
+            {/* Older orders carry a full address; new ones only the account name and email. */}
+            {a.street ? [a.street, a.city, [a.state, a.zipCode].filter(Boolean).join(' '), a.country].filter(Boolean).join(', ') : a.email}
           </p>
         </div>
       )}
