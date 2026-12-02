@@ -1,176 +1,121 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../database/connection';
-import { User } from '../types';
+import { bearer, signToken, verifyToken } from '../tokens';
 
 const router = express.Router();
 
-// Simple demo authentication without JWT
-let currentUser: any = null;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD = 8;
+
+// Errors are sent as both `error` and `message` so any client can read them.
+const fail = (res: express.Response, status: number, text: string) =>
+  res.status(status).json({ error: text, message: text });
+
+const publicUser = (u: any) => ({
+  id: u.id,
+  email: u.email,
+  firstName: u.first_name,
+  lastName: u.last_name,
+  role: u.role,
+  createdAt: u.created_at,
+  updatedAt: u.updated_at,
+});
+
+const session = (u: any) => ({
+  user: publicUser(u),
+  token: signToken(u.id, u.role, 'access'),
+  refreshToken: signToken(u.id, u.role, 'refresh'),
+});
 
 router.post('/register', async (req, res) => {
   try {
-    const { email, password, firstName, lastName } = req.body;
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    const password = String(req.body?.password ?? '');
+    const firstName = String(req.body?.firstName ?? '').trim();
+    const lastName = String(req.body?.lastName ?? '').trim();
 
-    const existingUser = await query('SELECT id FROM users WHERE email = $1', [email]);
-    if (existingUser.rows.length > 0) {
-      return res.status(400).json({ error: 'User already exists' });
+    if (!firstName) return fail(res, 400, 'Enter your name.');
+    if (!EMAIL_RE.test(email)) return fail(res, 400, 'Enter an email like name@example.com.');
+    if (password.length < MIN_PASSWORD) return fail(res, 400, `Use at least ${MIN_PASSWORD} characters for your password.`);
+    if (firstName.length > 100 || lastName.length > 100 || email.length > 255 || password.length > 200) {
+      return fail(res, 400, 'One of the fields is too long.');
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const existing = await query('SELECT id FROM users WHERE lower(email) = $1', [email]);
+    if (existing.rows.length > 0) return fail(res, 409, 'An account with this email already exists. Sign in instead.');
+
+    const hash = await bcrypt.hash(password, 12);
     const result = await query(
-      'INSERT INTO users (email, password_hash, first_name, last_name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, email, first_name, last_name, role, created_at, updated_at',
-      [email, hashedPassword, firstName, lastName, 'customer']
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1, $2, $3, $4, 'customer')
+       RETURNING id, email, first_name, last_name, role, created_at, updated_at`,
+      [email, hash, firstName, lastName]
     );
-
-    const user = result.rows[0];
-    currentUser = {
-      id: user.id,
-      email: user.email,
-      firstName: user.first_name,
-      lastName: user.last_name,
-      role: user.role
-    };
-
-    res.status(201).json({
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        role: user.role,
-        createdAt: user.created_at,
-        updatedAt: user.updated_at
-      },
-      token: user.id.toString(),
-      refreshToken: user.id.toString(),
-      message: 'Registration successful'
-    });
+    res.status(201).json(session(result.rows[0]));
   } catch (error) {
     console.error('Registration error:', error);
-    res.status(500).json({ error: 'Registration failed' });
+    fail(res, 500, 'Could not create your account. Try again in a moment.');
   }
 });
 
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    const password = String(req.body?.password ?? '');
+    if (!email || !password) return fail(res, 400, 'Enter your email and password.');
 
-    // For demo mode: accept any email with password "demo"
-    if (password === 'demo') {
-      let user;
-      const result = await query('SELECT id, email, first_name, last_name, role, created_at, updated_at FROM users WHERE email = $1', [email]);
-      
-      if (result.rows.length === 0) {
-        // Create demo user if doesn't exist
-        const hashedPassword = await bcrypt.hash('demo', 10);
-        const newUser = await query(
-          'INSERT INTO users (email, password_hash, first_name, last_name, role) VALUES ($1, $2, $3, $4, $5) RETURNING id, email, first_name, last_name, role, created_at, updated_at',
-          [email, hashedPassword, 'Demo', 'User', 'customer']
-        );
-        user = newUser.rows[0];
-      } else {
-        user = result.rows[0];
-      }
-
-      currentUser = {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        role: user.role
-      };
-
-      res.json({
-        user: {
-          id: user.id,
-          email: user.email,
-          firstName: user.first_name,
-          lastName: user.last_name,
-          role: user.role,
-          createdAt: user.created_at,
-          updatedAt: user.updated_at
-        },
-        token: user.id.toString(),
-        refreshToken: user.id.toString(),
-        message: 'Demo login successful'
-      });
-      return;
-    }
-
-    // Normal password check
-    const result = await query('SELECT id, email, password_hash, first_name, last_name, role, created_at, updated_at FROM users WHERE email = $1', [email]);
-    
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
+    const result = await query(
+      `SELECT id, email, password_hash, first_name, last_name, role, created_at, updated_at
+       FROM users WHERE lower(email) = $1`,
+      [email]
+    );
     const user = result.rows[0];
-    const isValidPassword = await bcrypt.compare(password, user.password_hash);
+    // Same message whether the email or the password is wrong, so accounts can't be probed.
+    const ok = user ? await bcrypt.compare(password, user.password_hash) : false;
+    if (!ok) return fail(res, 401, 'That email and password don’t match.');
 
-    if (!isValidPassword) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    currentUser = {
-      id: user.id,
-      email: user.email,
-      firstName: user.first_name,
-      lastName: user.last_name,
-      role: user.role
-    };
-
-    res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        role: user.role,
-        createdAt: user.created_at,
-        updatedAt: user.updated_at
-      },
-      token: user.id.toString(),
-      refreshToken: user.id.toString(),
-      message: 'Login successful'
-    });
+    res.json(session(user));
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ error: 'Login failed' });
+    fail(res, 500, 'Could not sign you in. Try again in a moment.');
   }
 });
 
-router.post('/logout', (req, res) => {
-  currentUser = null;
-  res.json({ message: 'Logged out successfully' });
+router.post('/refresh', async (req, res) => {
+  const claims = verifyToken(req.body?.refreshToken, 'refresh');
+  if (!claims) return fail(res, 401, 'Your session has ended. Sign in again.');
+  try {
+    // Re-read the user so a deleted account (or changed role) can't keep refreshing.
+    const result = await query('SELECT id, role FROM users WHERE id = $1', [claims.sub]);
+    const user = result.rows[0];
+    if (!user) return fail(res, 401, 'Your session has ended. Sign in again.');
+    res.json({ token: signToken(user.id, user.role, 'access') });
+  } catch (error) {
+    console.error('Refresh error:', error);
+    fail(res, 500, 'Could not refresh your session.');
+  }
+});
+
+// Tokens are stateless; the client discards them. Kept so existing clients get a 200.
+router.post('/logout', (_req, res) => {
+  res.json({ message: 'Signed out.' });
 });
 
 router.get('/me', async (req, res) => {
-  const authHeader = req.headers.authorization;
-  const userId = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : null;
-
-  if (!userId || userId === 'undefined') {
-    return res.status(401).json({ error: 'Not logged in' });
-  }
-
+  const claims = verifyToken(bearer(req.headers.authorization), 'access');
+  if (!claims) return fail(res, 401, 'Not signed in.');
   try {
     const result = await query(
-      'SELECT id, email, first_name, last_name, role FROM users WHERE id = $1',
-      [userId]
+      'SELECT id, email, first_name, last_name, role, created_at, updated_at FROM users WHERE id = $1',
+      [claims.sub]
     );
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'User not found' });
-    }
     const user = result.rows[0];
-    res.json({
-      id: user.id,
-      email: user.email,
-      firstName: user.first_name,
-      lastName: user.last_name,
-      role: user.role
-    });
+    if (!user) return fail(res, 401, 'Not signed in.');
+    res.json(publicUser(user));
   } catch (error) {
-    res.status(500).json({ error: 'Failed to get user' });
+    console.error('Get user error:', error);
+    fail(res, 500, 'Could not load your account.');
   }
 });
 
