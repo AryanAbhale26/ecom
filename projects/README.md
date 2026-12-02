@@ -22,51 +22,52 @@ This guide walks through the full deployment of the boutique e-commerce applicat
 ## Architecture Overview
 
 ```
-                                    ┌─────────────┐
-                                    │   Frontend  │
-                                    │ (Port 3000) │
-                                    └──────┬──────┘
+                                   ┌───────────────┐
+                                   │   Frontend    │──────▶ Razorpay Checkout
+                                   │  (Port 3000)  │        (Browser Script)
+                                   └───────┬───────┘
+                                           │ /api/*
+                                   ┌───────▼───────┐
+                                   │    Gateway    │
+                                   │  (Port 3001)  │
+                                   └───────┬───────┘
                                            │
-                                    ┌──────▼──────┐
-                                    │   Gateway   │
-                                    │ (Port 3001) │
-                                    └──────┬──────┘
+         ┌─────────────────────┬───────────┴───────────┬─────────────────────┐
+         │ /api/auth           │ /api/products         │ /api/orders         │ /api/users
+  ┌──────▼──────┐       ┌──────▼──────────┐     ┌──────▼──────┐       ┌──────▼──────┐
+  │    Auth     │       │ Product Service │     │   Orders    │       │User Service │
+  │ (Port 3002) │       │   (Port 3003)   │     │ (Port 3005) │       │ (Port 3006) │
+  └──────┬──────┘       └────────┬────────┘     │ (+Payments) │       └──────┬──────┘
+         ▲                       ▲              └──┬───┬───┬──┘              │
+         │       GET /me         │    GET /:id     │   │   │                 │
+         └───────────────────────┴─────────────────┘   │   └─▶ Razorpay API  │
+         │                       │                     │                     │
+         └───────────────────────┴─────────────────────┴─────────────────────┘
                                            │
-            ┌──────────────────────────────┼──────────────────────────────┐
-            │                              │                              │
-     ┌──────▼──────┐              ┌────────▼──────┐             ┌────────▼──────┐
-     │    Auth     │              │Product Service│             │  User Service │
-     │ (Port 3002) │              │  (Port 3003)  │             │  (Port 3006)  │
-     └──────┬──────┘              └───────┬───────┘             └───────┬───────┘
-            │                             │
-     ┌──────▼──────┐              ┌───────▼───────┐
-     │Order Service│              │    Orders     │
-     │ (Port 3004) │              │  (Port 3005)  │
-     └──────┬──────┘              └───────────────┘
-            │
-     ┌──────▼──────┐
-     │  PostgreSQL │
-     │ (Port 5432) │
-     └─────────────┘
+                                   ┌───────▼───────┐
+                                   │  PostgreSQL
+                                   │  (Port 5432)  │
+                                   └───────────────┘
 
-┌──────────────────────────────────────────────────┐
-│                 Monitoring Stack                 │
-│   Prometheus (9090) ◄──── Grafana (8080)         │
-└──────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                             Monitoring Stack                              │
+│  Prometheus (9090) ──scrapes /metrics──▶ Gateway & Backend Services       │
+│  Grafana (3007)    ───────queries──────▶ Prometheus (9090)                │
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Service | Port | Role |
-|---------|------|------|
-| Frontend | 3000 | React UI |
-| Gateway | 3001 | Routes all client requests to backend services |
-| Auth | 3002 | Login and registration |
-| Product Service | 3003 | Product catalog and inventory |
-| Order Service | 3004 | Cart and checkout |
-| Orders | 3005 | Order history and management |
-| User Service | 3006 | User profiles and account management |
-| PostgreSQL | 5432 | Stores auth_db, products_db, orders_db, users_db |
-| Prometheus | 9090 | Metrics collection |
-| Grafana | 8080 | Metrics dashboards |
+| Service         | Port | Role                                                                             |
+| --------------- | ---- | -------------------------------------------------------------------------------- |
+| Frontend        | 3000 | React UI served by Nginx (proxies `/api/*` to Gateway; loads Razorpay Checkout)  |
+| Gateway         | 3001 | API Gateway routing `/api/*` requests to backend services                        |
+| Auth            | 3002 | Login, registration, and JWT verification (`/me`)                                |
+| Product Service | 3003 | Product catalog and inventory                                                    |
+| Order Service   | 3004 | Legacy order service (kept in Compose; `/api/orders` routes to `Orders` on 3005) |
+| Orders          | 3005 | Checkout, order creation/history, and Razorpay payments                          |
+| User Service    | 3006 | User profiles and account management                                             |
+| PostgreSQL      | 5432 | Stores `auth_db`, `products_db`, `orders_db`, `users_db`                         |
+| Prometheus      | 9090 | Scrapes `/metrics` from Gateway and backend services                             |
+| Grafana         | 3007 | Metrics dashboards (container port 3000)                                         |
 
 ---
 
@@ -100,12 +101,12 @@ You should see containers for: `frontend`, `gateway`, `auth`, `product-service`,
 
 ### Access the application
 
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:3000 |
-| Gateway metrics | http://localhost:3001/metrics |
-| Grafana | http://localhost:3007 (admin / admin) |
-| Prometheus | http://localhost:9090 |
+| Service         | URL                                   |
+| --------------- | ------------------------------------- |
+| Frontend        | http://localhost:3000                 |
+| Gateway metrics | http://localhost:3001/metrics         |
+| Grafana         | http://localhost:3007 (admin / admin) |
+| Prometheus      | http://localhost:9090                 |
 
 ### Run without Docker (Node.js)
 
@@ -136,13 +137,13 @@ The Terraform configuration in `projects/Infrastructure/` provisions everything 
 
 ### What Terraform creates
 
-| Resource | Details |
-|----------|---------|
-| VPC | 3 public subnets across us-east-1a/b/c |
-| EKS Cluster | `eks-cluster`, Kubernetes 1.34 |
-| Node Group | `m7i-flex.large`, 1–2 nodes, on-demand |
-| ECR Repositories | One per service (7 total) |
-| ArgoCD | Installed via Helm into `argocd` namespace |
+| Resource             | Details                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| VPC                  | 3 public subnets across us-east-1a/b/c                                       |
+| EKS Cluster          | `eks-cluster`, Kubernetes 1.34                                               |
+| Node Group           | `m7i-flex.large`, 1–2 nodes, on-demand                                       |
+| ECR Repositories     | One per service (7 total)                                                    |
+| ArgoCD               | Installed via Helm into `argocd` namespace                                   |
 | Prometheus + Grafana | Installed via `kube-prometheus-stack` Helm chart into `monitoring` namespace |
 
 ### Prerequisites
@@ -156,6 +157,7 @@ aws configure
 ```
 
 Verify:
+
 ```bash
 aws sts get-caller-identity
 ```
@@ -193,13 +195,13 @@ Each service has a `Dockerfile` in its directory under `projects/boutique-micros
 
 ### How it maps
 
-| Docker Compose concept | Kubernetes equivalent |
-|------------------------|----------------------|
-| `image:` in docker-compose.yml | ECR image URI in deployment manifest |
-| `ports:` | `containerPort` + `Service` resource |
-| `environment:` | `env:` or `secretKeyRef` in pod spec |
-| `depends_on:` | Kubernetes starts all pods; services retry until DB is ready |
-| `volumes:` (for postgres) | `PersistentVolumeClaim` via EBS CSI driver |
+| Docker Compose concept         | Kubernetes equivalent                                        |
+| ------------------------------ | ------------------------------------------------------------ |
+| `image:` in docker-compose.yml | ECR image URI in deployment manifest                         |
+| `ports:`                       | `containerPort` + `Service` resource                         |
+| `environment:`                 | `env:` or `secretKeyRef` in pod spec                         |
+| `depends_on:`                  | Kubernetes starts all pods; services retry until DB is ready |
+| `volumes:` (for postgres)      | `PersistentVolumeClaim` via EBS CSI driver                   |
 
 ### Manifest structure
 
@@ -297,14 +299,15 @@ update-manifests
 
 Go to your repository → **Settings → Secrets and variables → Actions → New repository secret**
 
-| Secret Name | Value |
-|-------------|-------|
-| `AWS_ACCESS_KEY_ID` | Access key from Step 1 |
-| `AWS_SECRET_ACCESS_KEY` | Secret key from Step 1 |
-| `AWS_REGION` | `us-east-1` (or your region) |
-| `AWS_ACCOUNT_ID` | Your 12-digit AWS account ID |
+| Secret Name             | Value                        |
+| ----------------------- | ---------------------------- |
+| `AWS_ACCESS_KEY_ID`     | Access key from Step 1       |
+| `AWS_SECRET_ACCESS_KEY` | Secret key from Step 1       |
+| `AWS_REGION`            | `us-east-1` (or your region) |
+| `AWS_ACCOUNT_ID`        | Your 12-digit AWS account ID |
 
 To find your account ID:
+
 ```bash
 aws sts get-caller-identity --query Account --output text
 ```
@@ -376,6 +379,7 @@ kubectl port-forward svc/argocd-server 8443:443 -n argocd &
 Open https://localhost:8443
 
 Get the admin password:
+
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret \
   -o jsonpath="{.data.password}" | base64 -d
@@ -392,8 +396,8 @@ The `syncPolicy` in `argo-cd.yml` can be set to automated:
 ```yaml
 syncPolicy:
   automated:
-    prune: true      # delete resources removed from git
-    selfHeal: true   # re-sync if someone manually changes the cluster
+    prune: true # delete resources removed from git
+    selfHeal: true # re-sync if someone manually changes the cluster
 ```
 
 Currently sync is manual (`syncPolicy: {}`). Enable automated sync when you're confident the pipeline is stable.
@@ -491,6 +495,7 @@ kubectl port-forward svc/kube-prometheus-stack-grafana 8080:80 -n monitoring &
 Open http://localhost:8080
 
 Get the admin password:
+
 ```bash
 kubectl get secret kube-prometheus-stack-grafana -n monitoring \
   -o jsonpath="{.data.admin-password}" | base64 --decode
@@ -502,20 +507,20 @@ kubectl get secret kube-prometheus-stack-grafana -n monitoring \
 
 The **Boutique Microservices** dashboard includes:
 
-| Panel | What it shows |
-|-------|--------------|
-| Request Rate — $service | HTTP requests/sec broken down by status code |
-| Response Time — $service | p95 and p99 latency |
-| Active Requests | In-flight requests at any moment |
-| Error Rate | 5xx rate as a percentage of total traffic |
-| Request Rate by Service | All services on one graph |
-| Node.js Heap Memory | Used vs total heap per service |
-| Node.js Event Loop Lag | Latency in the JS event loop (indicator of CPU pressure) |
-| Pod CPU Usage | CPU per pod in the boutique namespace |
-| Pod Memory Usage | Memory per pod |
-| Pod Restart Count | Surfaces crash-looping pods |
-| Service Health | UP/DOWN status per service |
-| HTTP Error Rate by Service | 4xx and 5xx breakdown per service |
+| Panel                      | What it shows                                            |
+| -------------------------- | -------------------------------------------------------- |
+| Request Rate — $service    | HTTP requests/sec broken down by status code             |
+| Response Time — $service   | p95 and p99 latency                                      |
+| Active Requests            | In-flight requests at any moment                         |
+| Error Rate                 | 5xx rate as a percentage of total traffic                |
+| Request Rate by Service    | All services on one graph                                |
+| Node.js Heap Memory        | Used vs total heap per service                           |
+| Node.js Event Loop Lag     | Latency in the JS event loop (indicator of CPU pressure) |
+| Pod CPU Usage              | CPU per pod in the boutique namespace                    |
+| Pod Memory Usage           | Memory per pod                                           |
+| Pod Restart Count          | Surfaces crash-looping pods                              |
+| Service Health             | UP/DOWN status per service                               |
+| HTTP Error Rate by Service | 4xx and 5xx breakdown per service                        |
 
 The dashboard has a **Service** dropdown variable at the top — use it to filter all panels to a specific service.
 
@@ -542,6 +547,7 @@ helm upgrade --install aws-for-fluent-bit aws/aws-for-fluent-bit \
 ```
 
 Verify:
+
 ```bash
 kubectl get pods -n amazon-cloudwatch
 ```
@@ -562,30 +568,34 @@ kubectl port-forward svc/kube-prometheus-stack-grafana 8080:80 -n monitoring &
 kubectl port-forward svc/argocd-server 8443:443 -n argocd &
 ```
 
-| Service | URL |
-|---------|-----|
-| Frontend | http://localhost:3000 |
+| Service           | URL                           |
+| ----------------- | ----------------------------- |
+| Frontend          | http://localhost:3000         |
 | Gateway / Metrics | http://localhost:3001/metrics |
-| Prometheus | http://localhost:9090 |
-| Grafana | http://localhost:8080 |
-| ArgoCD | https://localhost:8443 |
+| Prometheus        | http://localhost:9090         |
+| Grafana           | http://localhost:8080         |
+| ArgoCD            | https://localhost:8443        |
 
 ---
 
 ## Credentials
 
 ### Grafana
+
 ```bash
 kubectl get secret kube-prometheus-stack-grafana -n monitoring \
   -o jsonpath="{.data.admin-password}" | base64 --decode
 ```
+
 Username: `admin`
 
 ### ArgoCD
+
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret \
   -o jsonpath="{.data.password}" | base64 -d
 ```
+
 Username: `admin`
 
 ---
