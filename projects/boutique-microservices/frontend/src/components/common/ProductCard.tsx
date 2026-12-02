@@ -70,9 +70,9 @@ const ProductCard: React.FC<ProductCardProps> = ({
         {[...Array(5)].map((_, index) => (
           <Box key={index} sx={{ fontSize: '1rem' }}>
             {index < rating ? (
-              <StarIcon sx={{ fontSize: '1rem', color: '#ffc107' }} />
+              <StarIcon sx={{ fontSize: '1rem', color: '#e8a55a' }} />
             ) : (
-              <StarBorderIcon sx={{ fontSize: '1rem', color: '#ffc107' }} />
+              <StarBorderIcon sx={{ fontSize: '1rem', color: '#e8a55a' }} />
             )}
           </Box>
         ))}
@@ -162,7 +162,7 @@ const ProductCard: React.FC<ProductCardProps> = ({
               left: 0,
               right: 0,
               bottom: 0,
-              backgroundColor: 'rgba(0, 0, 0, 0.7)',
+              backgroundColor: 'rgba(24, 23, 21, 0.78)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

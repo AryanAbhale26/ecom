@@ -201,7 +201,7 @@ const ProductDetail: React.FC = () => {
                         key={index}
                         sx={{
                           fontSize: '1.2rem',
-                          color: index < product.rating! ? '#ffc107' : '#e0e0e0',
+                          color: index < product.rating! ? '#e8a55a' : '#e6dfd8',
                         }}
                       />
                     ))}
@@ -259,9 +259,9 @@ const ProductDetail: React.FC = () => {
               <Paper elevation={1} sx={{ p: 3, mb: 3 }}>
                 {sizes && product.inventory > 0 && (
                   <fieldset className="m-0 mb-6 border-0 p-0 font-rw">
-                    <legend className="mb-2.5 p-0 text-[13px] text-[#151413]">
+                    <legend className="mb-2.5 p-0 text-[13px] text-[#141413]">
                       {product.category?.toLowerCase() === 'shoes' ? 'Shoe size' : 'Size'}
-                      {size && <span className="text-[#66625c]">: {size}</span>}
+                      {size && <span className="text-[#6c6a64]">: {size}</span>}
                     </legend>
                     <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Size">
                       {sizes.map(s => (
@@ -277,14 +277,14 @@ const ProductDetail: React.FC = () => {
                             }}
                             className="peer absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0"
                           />
-                          <span className="inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-[30px] border border-solid border-[#c8c8c8] px-3.5 text-[12px] text-[#151413] transition-colors peer-checked:border-[#151413] peer-checked:bg-[#151413] peer-checked:text-white peer-hover:border-[#151413] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#151413]">
+                          <span className="inline-flex min-h-[40px] min-w-[44px] items-center justify-center rounded-[30px] border border-solid border-[#e6dfd8] px-3.5 text-[12px] text-[#141413] transition-colors peer-checked:border-[#141413] peer-checked:bg-[#141413] peer-checked:text-white peer-hover:border-[#141413] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#141413]">
                             {s}
                           </span>
                         </label>
                       ))}
                     </div>
                     {sizeMissing && (
-                      <p role="alert" className="m-0 mt-2 text-[12px] text-[#b42318]">
+                      <p role="alert" className="m-0 mt-2 text-[12px] text-[#c64545]">
                         Choose a size to add this to your bag.
                       </p>
                     )}
@@ -357,11 +357,6 @@ const ProductDetail: React.FC = () => {
                     sx={{
                       flexGrow: 1,
                       py: 1.5,
-                      backgroundColor: '#151413',
-                      color: '#ffffff',
-                      '&:hover': {
-                        backgroundColor: '#000000',
-                      },
                     }}
                   >
                     {product.inventory === 0 ? 'Out of Stock' : 'Add to Cart'}
