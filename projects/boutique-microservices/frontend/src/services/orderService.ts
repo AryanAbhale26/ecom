@@ -1,14 +1,15 @@
 import apiClient from './api';
 
+/** Name and email come from the account; the rest is optional and only kept if sent. */
 export interface CheckoutAddress {
   fullName: string;
   email: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  zipCode: string;
-  country: string;
+  phone?: string;
+  street?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  country?: string;
 }
 
 export interface PlacedOrderItem {
@@ -35,18 +36,19 @@ export interface PlacedOrder {
 }
 
 export const orderService = {
-  /** Prices are worked out by the server from the catalog; only ids, sizes and quantities are sent. */
+  /**
+   * Prices are worked out by the server from the catalog; only ids, sizes and quantities are sent.
+   * The buyer is taken from the session token, never from the request.
+   */
   createOrder: async (orderData: {
     items: { productId: string; quantity: number; size?: string }[];
-    shippingAddress: CheckoutAddress;
-    userId?: string;
   }): Promise<PlacedOrder> => {
     const response = await apiClient.post('/orders', orderData);
     return response.data.data;
   },
 
-  getUserOrders: async (userId?: string): Promise<PlacedOrder[]> => {
-    const response = await apiClient.get('/orders/my-orders', { params: userId ? { userId } : undefined });
+  getUserOrders: async (): Promise<PlacedOrder[]> => {
+    const response = await apiClient.get('/orders/my-orders');
     return response.data.data ?? response.data;
   },
 

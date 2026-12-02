@@ -47,7 +47,7 @@ const Orders: React.FC = () => {
   useEffect(() => {
     const loadOrders = async () => {
       try {
-        const userOrders = await orderService.getUserOrders(user?.id);
+        const userOrders = await orderService.getUserOrders();
         setOrders(userOrders);
       } catch (error) {
         console.error('Error loading orders:', error);
