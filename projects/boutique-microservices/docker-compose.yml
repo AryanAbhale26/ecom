@@ -100,6 +100,9 @@ services:
       - NODE_ENV=development
       - PORT=3002
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres123}@postgres:5432/auth_db
+      # Signs session tokens. Set a long random value in ./.env; if empty, auth uses a
+      # random per-start secret and everyone is signed out when it restarts.
+      - JWT_SECRET=${JWT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -164,6 +167,8 @@ services:
       - PORT=3005
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres123}@postgres:5432/orders_db
       - PRODUCTS_SERVICE_URL=http://product-service:3003
+      # Verifies the signed-in user on every order and payment request.
+      - AUTH_SERVICE_URL=http://auth:3002
       # Razorpay keys are read from ./.env (git-ignored). See .env.example.
       - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID:-}
       - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET:-}
