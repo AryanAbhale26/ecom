@@ -3,6 +3,7 @@ import express from 'express';
 import axios from 'axios';
 import { query } from '../database/connection';
 import { UUID_RE } from '../pricing';
+import { currentUser, requireUser } from '../auth';
 
 /*
  * Razorpay (Standard Checkout) for orders created by POST /orders.
@@ -34,7 +35,7 @@ const notConfigured = (res: express.Response) =>
     error: 'Payments are not set up yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the orders service environment.',
   });
 
-router.post('/razorpay/order', async (req, res) => {
+router.post('/razorpay/order', requireUser, async (req, res) => {
   const k = keys();
   if (!k) return notConfigured(res);
 
@@ -45,11 +46,13 @@ router.post('/razorpay/order', async (req, res) => {
 
   try {
     const found = await query(
-      'SELECT id, total_amount, currency, payment_status, razorpay_order_id FROM orders WHERE id = $1',
+      'SELECT id, user_id, total_amount, currency, payment_status, razorpay_order_id FROM orders WHERE id = $1',
       [orderId]
     );
     const order = found.rows[0];
-    if (!order) return res.status(404).json({ success: false, error: 'Order not found.' });
+    if (!order || order.user_id !== currentUser(req).id) {
+      return res.status(404).json({ success: false, error: 'Order not found.' });
+    }
     if (order.payment_status === 'paid') {
       return res.status(409).json({ success: false, error: 'This order is already paid.' });
     }
@@ -81,7 +84,7 @@ router.post('/razorpay/order', async (req, res) => {
   }
 });
 
-router.post('/razorpay/verify', async (req, res) => {
+router.post('/razorpay/verify', requireUser, async (req, res) => {
   const k = keys();
   if (!k) return notConfigured(res);
 
@@ -96,9 +99,11 @@ router.post('/razorpay/verify', async (req, res) => {
   }
 
   try {
-    const found = await query('SELECT id, razorpay_order_id, payment_status FROM orders WHERE id = $1', [orderId]);
+    const found = await query('SELECT id, user_id, razorpay_order_id, payment_status FROM orders WHERE id = $1', [orderId]);
     const order = found.rows[0];
-    if (!order) return res.status(404).json({ success: false, error: 'Order not found.' });
+    if (!order || order.user_id !== currentUser(req).id) {
+      return res.status(404).json({ success: false, error: 'Order not found.' });
+    }
     if (order.payment_status === 'paid') return res.json({ success: true, data: { orderId, paymentStatus: 'paid' } });
     if (order.razorpay_order_id !== razorpay_order_id) {
       return res.status(400).json({ success: false, error: 'This payment does not belong to this order.' });
