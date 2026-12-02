@@ -139,8 +139,8 @@ const Orders: React.FC = () => {
 
         {orders.length === 0 ? (
           <Paper elevation={3} sx={{ p: 6, textAlign: 'center' }}>
-            <Avatar sx={{ width: 80, height: 80, mx: 'auto', mb: 3, backgroundColor: '#f5f5f5' }}>
-              <ShoppingBagIcon sx={{ fontSize: 40, color: '#999' }} />
+            <Avatar sx={{ width: 80, height: 80, mx: 'auto', mb: 3, backgroundColor: '#efe9de' }}>
+              <ShoppingBagIcon sx={{ fontSize: 40, color: '#8e8b82' }} />
             </Avatar>
             <Typography variant="h5" gutterBottom>
               You haven't placed any orders yet
