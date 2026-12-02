@@ -3,6 +3,7 @@ import axios from 'axios';
 import { query } from '../database/connection';
 import { Order, ServiceResponse } from '../types';
 import { priceOrder, UUID_RE } from '../pricing';
+import { currentUser, requireUser } from '../auth';
 
 const router = express.Router();
 const PRODUCTS_SERVICE_URL = process.env.PRODUCTS_SERVICE_URL || 'http://localhost:3003';
@@ -14,19 +15,9 @@ interface IncomingItem {
   size?: string;
 }
 
-interface IncomingAddress {
-  fullName: string;
-  email: string;
-  phone: string;
-  street: string;
-  city: string;
-  state: string;
-  zipCode: string;
-  country: string;
-}
-
-const ADDRESS_FIELDS: (keyof IncomingAddress)[] = ['fullName', 'email', 'phone', 'street', 'city', 'state', 'zipCode', 'country'];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Checkout collects no form fields: payment details are taken by Razorpay (UPI / debit card),
+// and the buyer's name and email come from their account. Optional extras are kept if sent.
+const OPTIONAL_ADDRESS_FIELDS = ['phone', 'street', 'city', 'state', 'zipCode', 'country'] as const;
 
 const badRequest = (res: express.Response, error: string) => res.status(400).json({ success: false, error });
 
@@ -64,12 +55,12 @@ const safeJson = (s: string) => {
   }
 };
 
-router.post('/', async (req, res) => {
+router.post('/', requireUser, async (req, res) => {
   try {
-    const { items, shippingAddress, userId } = req.body as {
+    const user = currentUser(req);
+    const { items, shippingAddress } = req.body as {
       items?: IncomingItem[];
-      shippingAddress?: IncomingAddress;
-      userId?: string;
+      shippingAddress?: Record<string, unknown>;
     };
 
     // --- validate input ---
@@ -86,12 +77,11 @@ router.post('/', async (req, res) => {
         return badRequest(res, 'One of the sizes is not valid.');
       }
     }
-    if (!shippingAddress || typeof shippingAddress !== 'object') return badRequest(res, 'Add a shipping address.');
-    for (const field of ADDRESS_FIELDS) {
-      const v = shippingAddress[field];
-      if (typeof v !== 'string' || !v.trim() || v.length > 200) return badRequest(res, `Enter your ${field}.`);
+    const extras = shippingAddress && typeof shippingAddress === 'object' ? shippingAddress : {};
+    for (const field of OPTIONAL_ADDRESS_FIELDS) {
+      const v = extras[field];
+      if (v !== undefined && (typeof v !== 'string' || v.length > 200)) return badRequest(res, `Check your ${field}.`);
     }
-    if (!EMAIL_RE.test(shippingAddress.email)) return badRequest(res, 'Enter a valid email address.');
 
     // --- price every line from the product service, never from the client ---
     let subtotal = 0;
@@ -114,8 +104,16 @@ router.post('/', async (req, res) => {
     }
 
     const pricing = priceOrder(subtotal);
-    const ownerId = typeof userId === 'string' && UUID_RE.test(userId) ? userId : null;
-    const address = Object.fromEntries(ADDRESS_FIELDS.map(f => [f, shippingAddress[f].trim()]));
+    // Owner and contact come from the verified session, never from the request body.
+    const ownerId = user.id;
+    const address: Record<string, string> = {
+      fullName: [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.email,
+      email: user.email,
+    };
+    for (const field of OPTIONAL_ADDRESS_FIELDS) {
+      const v = extras[field];
+      if (typeof v === 'string' && v.trim()) address[field] = v.trim();
+    }
 
     const result = await query(
       `INSERT INTO orders (user_id, total_amount, subtotal_amount, shipping_amount, tax_amount, currency,
@@ -144,11 +142,10 @@ router.post('/', async (req, res) => {
   }
 });
 
-router.get('/my-orders', async (req, res) => {
+router.get('/my-orders', requireUser, async (req, res) => {
   try {
-    const userId = req.query.userId as string | undefined;
-    // user_id is a UUID column; anything else (e.g. no signed-in user) simply has no orders.
-    if (!userId || !UUID_RE.test(userId)) return res.json({ success: true, data: [] });
+    // Only ever the signed-in user's orders; a ?userId= query is ignored.
+    const userId = currentUser(req).id;
 
     const result = await query(
       `SELECT o.*,
@@ -174,12 +171,15 @@ router.get('/my-orders', async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', requireUser, async (req, res) => {
   try {
     const { id } = req.params;
     if (!UUID_RE.test(id)) return res.status(404).json({ success: false, error: 'Order not found.' });
     const o = await query('SELECT * FROM orders WHERE id = $1', [id]);
-    if (!o.rows[0]) return res.status(404).json({ success: false, error: 'Order not found.' });
+    // Someone else's order looks exactly like a missing one.
+    if (!o.rows[0] || o.rows[0].user_id !== currentUser(req).id) {
+      return res.status(404).json({ success: false, error: 'Order not found.' });
+    }
     const items = await query('SELECT * FROM order_items WHERE order_id = $1 ORDER BY created_at', [id]);
     res.json({ success: true, data: toOrder(o.rows[0], items.rows) });
   } catch (error) {
@@ -188,8 +188,11 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.patch('/:id/status', async (req, res) => {
+router.patch('/:id/status', requireUser, async (req, res) => {
   try {
+    if (currentUser(req).role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Only staff can change an order’s status.' });
+    }
     const { status } = req.body;
     const { id } = req.params;
     const allowed = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
