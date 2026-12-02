@@ -1,103 +1,95 @@
-import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import { User } from '../types';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { RegisterCredentials, User } from '../types';
 import { authService } from '../services/authService';
 
-interface AuthState {
+interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
+  /** True only while the saved session is being checked on first load. */
   loading: boolean;
-  error: string | null;
-}
-
-type AuthAction =
-  | { type: 'LOGIN_START' }
-  | { type: 'LOGIN_SUCCESS'; payload: User }
-  | { type: 'LOGIN_FAILURE'; payload: string }
-  | { type: 'LOGOUT' }
-  | { type: 'CLEAR_ERROR' };
-
-const initialState: AuthState = {
-  user: null,
-  isAuthenticated: false,
-  loading: true,
-  error: null,
-};
-
-const authReducer = (state: AuthState, action: AuthAction): AuthState => {
-  switch (action.type) {
-    case 'LOGIN_START':
-      return { ...state, loading: true, error: null };
-    case 'LOGIN_SUCCESS':
-      return { ...state, user: action.payload, isAuthenticated: true, loading: false };
-    case 'LOGIN_FAILURE':
-      return { ...state, user: null, isAuthenticated: false, loading: false, error: action.payload };
-    case 'LOGOUT':
-      return { ...state, user: null, isAuthenticated: false, loading: false };
-    case 'CLEAR_ERROR':
-      return { ...state, error: null };
-    default:
-      return state;
-  }
-};
-
-interface AuthContextType extends AuthState {
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
+  register: (details: RegisterCredentials) => Promise<User>;
   logout: () => Promise<void>;
-  clearError: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const saveTokens = (token: string, refreshToken: string) => {
+  localStorage.setItem('accessToken', token);
+  localStorage.setItem('refreshToken', refreshToken);
+};
+
+const clearTokens = () => {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+};
+
+/** Best readable message from an API error. */
+export const authErrorMessage = (err: any, fallback: string): string =>
+  err?.response?.data?.message || err?.response?.data?.error || fallback;
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, dispatch] = useReducer(authReducer, initialState);
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
+  // Restore a saved session. No token means signed out, never "signed in as nobody".
   useEffect(() => {
-    const initAuth = async () => {
-      const token = localStorage.getItem('accessToken');
-      if (token) {
-        try {
-          const user = await authService.getCurrentUser();
-          dispatch({ type: 'LOGIN_SUCCESS', payload: user });
-        } catch (error) {
-          localStorage.removeItem('accessToken');
-          localStorage.removeItem('refreshToken');
-          dispatch({ type: 'LOGIN_FAILURE', payload: 'Session expired' });
-        }
-      } else {
-        dispatch({ type: 'LOGIN_SUCCESS', payload: null as any });
+    let cancelled = false;
+    (async () => {
+      if (!localStorage.getItem('accessToken')) {
+        setLoading(false);
+        return;
       }
+      try {
+        const me = await authService.getCurrentUser();
+        if (!cancelled) setUser(me);
+      } catch {
+        clearTokens();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    initAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
-    try {
-      dispatch({ type: 'LOGIN_START' });
-      const response = await authService.login({ email, password });
-      localStorage.setItem('accessToken', response.token);
-      localStorage.setItem('refreshToken', response.refreshToken);
-      dispatch({ type: 'LOGIN_SUCCESS', payload: response.user });
-    } catch (error: any) {
-      dispatch({ type: 'LOGIN_FAILURE', payload: error.response?.data?.message || 'Login failed' });
-    }
-  };
+  // Another tab signed out (tokens removed): follow it.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'accessToken' && !e.newValue) setUser(null);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
-  const logout = async () => {
+  const login = useCallback(async (email: string, password: string) => {
+    const res = await authService.login({ email, password });
+    saveTokens(res.token, res.refreshToken);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const register = useCallback(async (details: RegisterCredentials) => {
+    const res = await authService.register(details);
+    saveTokens(res.token, res.refreshToken);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
+  const logout = useCallback(async () => {
+    // Clear locally first so a failed network call can't leave the session behind.
+    clearTokens();
+    setUser(null);
     try {
       await authService.logout();
-    } catch (error) {
-      console.error('Logout error:', error);
+    } catch {
+      /* stateless tokens: nothing else to undo */
     }
-    dispatch({ type: 'LOGOUT' });
-  };
-
-  const clearError = () => {
-    dispatch({ type: 'CLEAR_ERROR' });
-  };
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, clearError }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loading, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );
