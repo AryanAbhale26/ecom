@@ -11,6 +11,7 @@ resources:
   - k8s/database/service.yml
   - k8s/backend/gateway.yml
   - k8s/backend/service-monitor.yml
+  - k8s/backend/prometheus-alerts.yml
   - k8s/backend/auth.yml
   - k8s/backend/product-service.yml
   - k8s/backend/order-service.yml

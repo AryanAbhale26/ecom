@@ -3,10 +3,14 @@ kind: Application
 metadata:
   name: boutique
   namespace: argocd
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-failed.email: djsvkm60009220162@gmail.com
+    notifications.argoproj.io/subscribe.on-health-degraded.email: djsvkm60009220162@gmail.com
+    notifications.argoproj.io/subscribe.on-deployed.email: djsvkm60009220162@gmail.com
 spec:
   project: default
   source:
-    repoURL: 'https://github.com/vishakhasadhwani/DevOps-Practice-Guide.git'
+    repoURL: 'https://github.com/AryanAbhale26/ecom.git'
     targetRevision: main
     path: gitops
   destination:
