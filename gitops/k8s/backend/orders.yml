@@ -5,6 +5,8 @@ metadata:
   namespace: boutique
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: orders
@@ -30,6 +32,20 @@ spec:
                   key: ORDERS_DB_URL
             - name: PRODUCTS_SERVICE_URL
               value: "http://product-service:3003"
+            - name: AUTH_SERVICE_URL
+              value: "http://auth:3002"
+            - name: PAYMENT_CURRENCY
+              value: "INR"
+            - name: RAZORPAY_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: boutique-secrets
+                  key: RAZORPAY_KEY_ID
+            - name: RAZORPAY_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: boutique-secrets
+                  key: RAZORPAY_KEY_SECRET
 
 ---
 
