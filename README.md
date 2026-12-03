@@ -1,160 +1,97 @@
-# DevOps + AIOps Series
+# Boutique Microservices — Cloud-Native E-Commerce & GitOps Platform
 
-> A full end-to-end DevOps project with AIOps integration — so you can connect the dots between how AI is helping automate DevOps tasks today.
+A full-stack microservices e-commerce application deployed on **AWS EKS** using **Terraform**, **GitHub Actions**, **Amazon ECR**, **ArgoCD + Kustomize**, and **Prometheus + Grafana** observability, with an **AWS Bedrock** AIOps assistant for incident diagnostics.
 
 ---
 
-## Welcome
+## Architecture Overview
 
-Hey everyone!
+```
+Browser ──▶ Frontend (Nginx + React :3000) ──▶ Razorpay Checkout
+                │
+                ▼ /api/*
+          API Gateway (:3001)
+                │
+    ┌───────────┼───────────┬───────────┐
+    ▼           ▼           ▼           ▼
+Auth (:3002) Products (:3003) Orders (:3005) Users (:3006)
+    ▲           ▲           │ (+Razorpay)
+    └───────────┴───────────┘
+                │
+                ▼
+         PostgreSQL (:5432)
+```
 
-Welcome to my DevOps + AI series where we build an end-to-end DevOps project with an AIOps integration.
-
-A lot of you have been asking: *"when are you going to share a full DevOps project?"*
-
-Well — here we are.
-
-In this series we will:
-
-- Build microservices locally
-- Use Claude and AI tools to assist development
-- Deploy everything step by step
-- Migrate the system to the cloud on AWS EKS
-- Set up a full CI/CD pipeline with GitHub Actions
-- Implement GitOps workflows with ArgoCD
-- Integrate AIOps capabilities with AWS Bedrock
-
-By the end of this series, you won't just know tools — you'll understand how real DevOps systems are designed and deployed.
+* **Frontend:** React + TypeScript SPA built in a multi-stage Docker image and served by Nginx (which also proxies `/api/*` to the API Gateway).
+* **API Gateway:** Express + `http-proxy-middleware` routing `/api/auth`, `/api/products`, `/api/orders`, and `/api/users`.
+* **Microservices:** `auth` (JWT auth), `product-service` (catalog & inventory), `orders` (checkout, order management, and Razorpay payments), `order-service`, and `user-service`.
+* **Database:** PostgreSQL with separate logical databases (`auth_db`, `products_db`, `orders_db`, `users_db`).
+* **Observability:** Prometheus scrapes `/metrics` from all services (`ServiceMonitor` in Kubernetes), visualized via a custom Grafana dashboard.
 
 ---
 
 ## Repository Structure
 
-```
-DevOps-Practice-Guide/
-├── docs/
-│   ├── part1-system-design.md     # System design foundations (Part 1)
-│   ├── part2-workflow.md          # Full workflow with AIOps (Part 2)
-│   └── claude-setup.md            # Claude Code + MCP server setup
+```text
+.
+├── .github/workflows/ci.yml           # GitHub Actions CI: builds 7 images, pushes to ECR, updates K8s tags
 ├── projects/
-│   ├── README.md                  # EKS deployment guide (Part 3)
-│   ├── boutique-microservices/    # The application (7 services)
-│   ├── Infrastructure/            # Terraform for AWS provisioning
-│   └── aiops-assistant/           # Bedrock Agent — Kira (Part 4)
+│   ├── boutique-microservices/        # Application source code & local Docker Compose stack
+│   ├── Infrastructure/                # Modular Terraform (VPC, EKS, ECR, ArgoCD, kube-prometheus-stack)
+│   ├── aiops-assistant/               # AWS Bedrock Agent + Lambda tools for log/cluster diagnostics
+│   └── README.md                      # Detailed deployment & port-forwarding guide
 ├── gitops/
-│   ├── argo-cd.yml                # ArgoCD Application manifest
-│   ├── kustomization.yml          # Kustomize entry point
-│   └── k8s/                       # All Kubernetes manifests
-└── .github/
-    └── workflows/ci.yml           # GitHub Actions CI pipeline
+│   ├── argo-cd.yml                    # ArgoCD Application manifest
+│   ├── kustomization.yml              # Kustomize entry point for the 'boutique' namespace
+│   └── k8s/                           # Kubernetes Deployments, Services, StatefulSet, ServiceMonitor, Dashboard
+└── docs/                              # Architecture & workflow notes
 ```
-
----
-
-## Series Structure
-
-### Claude Setup — AI Assistant Configuration
-[`docs/claude-setup.md`](docs/claude-setup.md)
-
-Before jumping into the project, this step walks through how Claude Code is configured as the AI assistant throughout this series.
-
-Three things are set up:
-
-**CLAUDE.md** — a project instruction file at the repo root that Claude reads automatically at the start of every session. It puts Claude in safe execution mode: explain what you're about to do and why before taking any action. This is important when working with live AWS infrastructure where silent commands can have real consequences.
-
-**MCP Servers** — background processes that extend Claude's built-in capabilities. Four servers are configured in `~/.claude/settings.json`:
-
-| Server | What it unlocks |
-|--------|----------------|
-| `awslabs.eks-mcp-server` | Query EKS clusters, inspect pods, stream logs, apply manifests |
-| `awslabs.terraform-mcp-server` | Run Terraform commands, search provider docs, run Checkov scans |
-| `awslabs.aws-pricing-mcp-server` | Live AWS pricing lookups and cost analysis reports |
-| `awslabs.core-mcp-server` | MCP orchestration layer (deprecated, kept for compatibility) |
-
-**Skills** — domain-specific knowledge packs that improve how Claude reasons about certain topics. The `terraform-skill` is installed, giving Claude deeper context for Terraform module patterns, testing strategies, security scanning, and CI/CD workflows specific to infrastructure-as-code.
-
----
-
-### Part 1 — System Design Foundations
-[`docs/part1-system-design.md`](docs/part1-system-design.md)
-
-We start with system design concepts specifically for cloud and DevOps. This is important whether you're a beginner, intermediate, or senior engineer — because companies don't choose tools randomly. They think about architecture patterns, deployment strategies, scalability, reliability, and cost tradeoffs.
-
-We cover 12 core system design pillars used in modern DevOps architectures, and connect each one directly to something running in this project.
-
----
-
-### Part 2 — Understanding the Workflow
-[`docs/part2-workflow.md`](docs/part2-workflow.md)
-
-Before writing any code or deployment configs, you need to understand how the entire system flows:
-
-- What services we're building and how they communicate
-- How the pipeline works
-- How code moves from developer → CI → deployment → production → AIOps
-
-This is where the full picture comes together — including how AI fits into the workflow.
-
----
-
-### Part 3 — DevOps Project Implementation
-[`projects/README.md`](projects/README.md)
-
-Then we actually build the project. You'll see:
-
-- Docker containers and Docker Compose
-- Kubernetes deployments on EKS
-- CI/CD pipelines with GitHub Actions
-- GitOps automation with ArgoCD
-- Infrastructure provisioning with Terraform
-- Observability with Prometheus and Grafana
-
----
-
-### Part 4 — AIOps Integration
-[`projects/aiops-assistant/README.md`](projects/aiops-assistant/README.md)
-
-Finally, we explore how AI helps with:
-
-- Monitoring and anomaly detection
-- Log analysis at scale
-- Incident response automation
-- DevOps troubleshooting
-
-Because modern DevOps is no longer just automation — it's **automation + intelligence**.
-
----
-
-## Bonus Challenge
-
-You'll get access to this entire repository.
-
-But there's a catch.
-
-The repository includes **intentional issues and troubleshooting tasks**.
-
-Why? Because AI has made things easier. But if you want to grow as an engineer, you must learn how to break systems, debug systems, and fix systems.
-
-Once you implement the project:
-
-1. Fork the repository
-2. Deploy the system
-3. Troubleshoot the issues
-4. Share what you learned — and tag me so I know you're building along
 
 ---
 
 ## Tech Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Application | React, Node.js, PostgreSQL |
-| Containers | Docker, Docker Compose |
-| Orchestration | Kubernetes (AWS EKS) |
-| Infrastructure | Terraform |
-| CI/CD | GitHub Actions |
-| GitOps | ArgoCD + Kustomize |
-| Monitoring | Prometheus + Grafana |
-| Log Forwarding | AWS Fluent Bit → CloudWatch |
-| AIOps | AWS Bedrock Agent (Kira) |
-| AI Assistant | Claude Code + MCP Servers |
+|-------|------------|
+| **Frontend** | React, TypeScript, Material UI, Tailwind CSS, Nginx |
+| **Backend** | Node.js, Express, TypeScript, Razorpay SDK |
+| **Database** | PostgreSQL 15 |
+| **Containers** | Docker (multi-stage builds), Docker Compose |
+| **Infrastructure as Code** | Terraform (`vpc`, `eks`, `ecr`, `argocd` modules) |
+| **Container Registry** | Amazon ECR |
+| **Orchestration** | Kubernetes (Amazon EKS) |
+| **CI/CD** | GitHub Actions |
+| **GitOps** | ArgoCD + Kustomize |
+| **Monitoring** | Prometheus + Grafana (`kube-prometheus-stack`) |
+| **AIOps** | AWS Bedrock Agent + AWS Lambda |
+
+---
+
+## Quick Start
+
+### 1. Run Locally with Docker Compose
+```bash
+cd projects/boutique-microservices
+cp .env.example .env   # Add Razorpay test keys if testing checkout
+docker compose up -d --build
+```
+* **Frontend:** `http://localhost:3000`
+* **API Gateway:** `http://localhost:3001`
+* **Prometheus:** `http://localhost:9090`
+* **Grafana:** `http://localhost:3007` (`admin` / `admin`)
+
+### 2. Provision AWS Infrastructure (Terraform)
+```bash
+cd projects/Infrastructure
+terraform init
+terraform validate
+terraform apply
+```
+This provisions the VPC, EKS cluster + managed node group, 7 ECR repositories, and installs **ArgoCD** and **kube-prometheus-stack** via Helm.
+
+### 3. CI/CD & GitOps Deployment
+1. Run the **Boutique CI Pipeline** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) to build all 7 images, push them to ECR, and update image tags in `gitops/k8s/`.
+2. Apply secrets manually (`kubectl apply -f gitops/secrets.yml` using [`gitops/secrets.example.yml`](gitops/secrets.example.yml)).
+3. Apply [`gitops/argo-cd.yml`](gitops/argo-cd.yml) so ArgoCD syncs [`gitops/`](gitops/) into the `boutique` namespace.
+
+For full step-by-step deployment and port-forwarding instructions, see [`projects/README.md`](projects/README.md).
