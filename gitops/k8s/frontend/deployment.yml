@@ -17,10 +17,7 @@ spec:
         - name: frontend
           image: 209308108494.dkr.ecr.ap-southeast-2.amazonaws.com/frontend:fbab5f45cce999332c99fc5a155a2d9fe439e6f4
           ports:
-            - containerPort: 3000
-          env:
-            - name: REACT_APP_API_URL
-              value: "http://gateway:3001/api"
+            - containerPort: 80
 ---
 apiVersion: v1
 kind: Service
@@ -32,8 +29,8 @@ spec:
     app: frontend
   ports:
     - protocol: TCP
-      port: 3000
-      targetPort: 3000
+      port: 80
+      targetPort: 80
       nodePort: 30000
   type: NodePort
 
