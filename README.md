@@ -1,10 +1,28 @@
-# Boutique Microservices — Cloud-Native E-Commerce & GitOps Platform
+# Boutique Microservices — Cloud-Native E-Commerce & DevSecOps Platform
 
-A full-stack microservices e-commerce application deployed on **AWS EKS** using **Terraform**, **GitHub Actions**, **Amazon ECR**, **ArgoCD + Kustomize**, and **Prometheus + Grafana** observability, with an **AWS Bedrock** AIOps assistant for incident diagnostics.
+A full-stack microservices e-commerce application deployed on **AWS EKS** (`ap-southeast-2`) using **Terraform**, **GitHub Actions**, **SonarQube**, **Trivy**, **Amazon ECR**, **ArgoCD + Kustomize**, and **Prometheus + Grafana** observability, with an **AWS Bedrock** AIOps assistant for incident diagnostics.
 
 ---
 
 ## Architecture Overview
+
+### 1. DevSecOps CI/CD & GitOps Pipeline
+```
+Developer ──▶ GitHub ──▶ GitHub Actions CI
+                              ├── 1. SonarQube SAST & Code Quality (EC2 :9000)
+                              ├── 2. Trivy IaC Scan (Terraform + gitops/k8s)
+                              ├── 3. Docker Build (7 Services) + Trivy Image CVE Scan
+                              ├── 4. Push Tagged Images ──▶ Amazon ECR (ap-southeast-2)
+                              └── 5. Update Image Tags ──▶ gitops/k8s/*.yml
+                                                                 │
+                                                                 ▼
+                                                      ArgoCD (EKS :argocd)
+                                                                 │
+                                                                 ▼
+                                                  Boutique App (EKS :boutique)
+```
+
+### 2. Application & Kubernetes Runtime
 
 ```
 Browser ──▶ Frontend (Nginx + React :3000) ──▶ Razorpay Checkout
@@ -61,6 +79,7 @@ Auth (:3002) Products (:3003) Orders (:3005) Users (:3006)
 | **Container Registry** | Amazon ECR |
 | **Orchestration** | Kubernetes (Amazon EKS) |
 | **CI/CD** | GitHub Actions |
+| **Security & Quality (DevSecOps)** | SonarQube (SAST), Trivy (Image & IaC CVE Scanning) |
 | **GitOps** | ArgoCD + Kustomize |
 | **Monitoring** | Prometheus + Grafana (`kube-prometheus-stack`) |
 | **AIOps** | AWS Bedrock Agent + AWS Lambda |
