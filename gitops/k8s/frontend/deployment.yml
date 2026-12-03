@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: <AWS_ACCOUNT_ID>.dkr.ecr.ap-southeast-2.amazonaws.com/frontend:1ebec3729cd10fe1eeac6f0858fba58e2da07956
+          image: 209308108494.dkr.ecr.ap-southeast-2.amazonaws.com/frontend:1ebec3729cd10fe1eeac6f0858fba58e2da07956
           ports:
             - containerPort: 3000
           env:
@@ -34,5 +34,6 @@ spec:
     - protocol: TCP
       port: 3000
       targetPort: 3000
-  type: ClusterIP
+      nodePort: 30000
+  type: NodePort
 
