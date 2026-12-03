@@ -1,4 +1,4 @@
-region = "us-east-1"
+region = "ap-southeast-2"
 vpc_name = "EKS-Demo-VPC"
 vpc_cidr = "10.1.0.0/16"
 
@@ -6,32 +6,32 @@ vpc_cidr = "10.1.0.0/16"
   {
     name = "subnet-1"
     cidr_block = "10.1.1.0/24"
-    availability_zone = "us-east-1a"
+    availability_zone = "ap-southeast-2a"
   },
 
   {
     name = "subnet-2",
     cidr_block = "10.1.2.0/24",
-    availability_zone = "us-east-1b"
+    availability_zone = "ap-southeast-2b"
   },
   {
     name = "subnet-3",
     cidr_block = "10.1.3.0/24",
-    availability_zone = "us-east-1c"
+    availability_zone = "ap-southeast-2c"
   }
  ]
 
 cluster_name = "eks-cluster"
 node_group_name = "eks-node-group"
 
-instance_types = ["m7i-flex.large"]
-capacity_type  = "ON_DEMAND"
+instance_types = ["c7i-flex.large"]
+capacity_type  = "SPOT"
 
 desired_size = 1
 min_size     = 1
-max_size     = 2
+max_size     = 1
 
-disk_size = 30
+disk_size = 20
 
 repositories = [
   "frontend",
