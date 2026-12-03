@@ -35,7 +35,9 @@ resource "helm_release" "argocd" {
     yamlencode({
       server = {
         service = {
-          type = "ClusterIP"
+          type          = "NodePort"
+          nodePortHttp  = 30080
+          nodePortHttps = 30443
         }
       }
       configs = {
@@ -170,7 +172,8 @@ resource "helm_release" "monitoring" {
     yamlencode({
       grafana = {
         service = {
-          type = "ClusterIP"
+          type     = "NodePort"
+          nodePort = 30300
         }
         envFromSecret = "smtp-credentials"
         "grafana.ini" = {
@@ -187,7 +190,8 @@ resource "helm_release" "monitoring" {
 
       prometheus = {
         service = {
-          type = "ClusterIP"
+          type     = "NodePort"
+          nodePort = 30090
         }
       }
 
