@@ -1,9 +1,10 @@
 import json
+import os
 import urllib.request
 import urllib.parse
 from datetime import datetime
 
-PROMETHEUS_URL = "http://<YOUR_PROMETHEUS_ELB_URL>:9090"
+PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "http://3.27.233.253:30090")
 
 DEFAULT_NAMESPACE = "boutique"
 

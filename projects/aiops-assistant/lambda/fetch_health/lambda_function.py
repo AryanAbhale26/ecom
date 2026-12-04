@@ -1,13 +1,14 @@
 import boto3
 import json
+import os
 import urllib.request
 import urllib.parse
 from datetime import datetime, timedelta
 
-DEFAULT_CLUSTER = "eks-cluster"
-DEFAULT_NAMESPACE = "boutique"
-REGION = "us-east-1"
-PROMETHEUS_URL = "http://<YOUR_PROMETHEUS_ELB_URL>:9090"
+DEFAULT_CLUSTER = os.environ.get("CLUSTER_NAME", "eks-cluster")
+DEFAULT_NAMESPACE = os.environ.get("K8S_NAMESPACE", "boutique")
+REGION = os.environ.get("AWS_REGION", "ap-southeast-2")
+PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "http://3.27.233.253:30090")
 
 def prometheus_query(query):
     """Run an instant PromQL query and return the result."""

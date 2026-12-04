@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timedelta
 
 DEFAULT_LOG_GROUP = os.environ.get("LOG_GROUP_NAME", "/eks/boutique/pods")
-DEFAULT_REGION = os.environ.get("AWS_REGION", "us-east-1")
+DEFAULT_REGION = os.environ.get("AWS_REGION", "ap-southeast-2")
 
 
 def lambda_handler(event, context):

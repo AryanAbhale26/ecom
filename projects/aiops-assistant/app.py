@@ -23,7 +23,12 @@ load_dotenv()
 AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
 AWS_SESSION_TOKEN = os.getenv("AWS_SESSION_TOKEN")
-AWS_REGION = os.getenv("AWS_REGION", "eu-north-1")
+AWS_REGION = os.getenv("AWS_REGION", "ap-southeast-2")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+LAMBDA_FETCH_LOGS = os.getenv("LAMBDA_FETCH_LOGS", "aiops-fetch-logs")
+LAMBDA_FETCH_METRICS = os.getenv("LAMBDA_FETCH_METRICS", "aiops-fetch-metrics")
+LAMBDA_FETCH_HEALTH = os.getenv("LAMBDA_FETCH_HEALTH", "aiops-fetch-health")
 AGENT_ID = os.getenv("BEDROCK_AGENT_ID")
 AGENT_ALIAS_ID = os.getenv("BEDROCK_AGENT_ALIAS_ID")
 
@@ -156,7 +161,9 @@ st.markdown("""
 
 # --- Validate Config ---
 # Access keys optional: boto3 uses ~/.aws/credentials, SSO, env, or IAM role if unset.
-config_ok = bool(AGENT_ID and AGENT_ALIAS_ID)
+use_gemini = bool(GEMINI_API_KEY)
+use_bedrock = bool(AGENT_ID and AGENT_ALIAS_ID)
+config_ok = use_gemini or use_bedrock
 
 
 # --- Initialize Session State ---
@@ -166,10 +173,8 @@ if "session_id" not in st.session_state:
     st.session_state.session_id = str(uuid.uuid4())
 
 
-# --- Bedrock Agent Client ---
-@st.cache_resource
-def get_bedrock_client():
-    kwargs = {"service_name": "bedrock-agent-runtime", "region_name": AWS_REGION}
+def _aws_client(service_name: str):
+    kwargs = {"service_name": service_name, "region_name": AWS_REGION}
     if AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY:
         kwargs["aws_access_key_id"] = AWS_ACCESS_KEY_ID
         kwargs["aws_secret_access_key"] = AWS_SECRET_ACCESS_KEY
@@ -178,11 +183,99 @@ def get_bedrock_client():
     return boto3.client(**kwargs)
 
 
-def invoke_agent(prompt: str) -> str:
-    """Send a message to the Bedrock Agent and get the response."""
-    client = get_bedrock_client()
+# --- Bedrock Agent Client ---
+@st.cache_resource
+def get_bedrock_client():
+    return _aws_client("bedrock-agent-runtime")
 
+
+@st.cache_resource
+def get_lambda_client():
+    return _aws_client("lambda")
+
+
+def _invoke_aiops_lambda(function_name: str, params: dict) -> dict:
+    """Invoke one of the AIOps AWS Lambdas using Bedrock-compatible parameter format."""
+    payload = {
+        "actionGroup": "aiops",
+        "apiPath": f"/{function_name}",
+        "httpMethod": "POST",
+        "parameters": [{"name": k, "value": str(v)} for k, v in params.items() if v is not None],
+    }
+    resp = get_lambda_client().invoke(
+        FunctionName=function_name,
+        InvocationType="RequestResponse",
+        Payload=json.dumps(payload).encode("utf-8"),
+    )
+    raw = json.loads(resp["Payload"].read().decode("utf-8"))
+    if "response" in raw:
+        body_str = raw["response"]["responseBody"]["application/json"]["body"]
+        return json.loads(body_str)
+    return raw
+
+
+def fetch_logs(filter_pattern: str = "ERROR", log_group_name: str = "/eks/boutique/pods", hours_back: int = 1) -> dict:
+    """Search CloudWatch Logs for errors, warnings, and application events."""
+    return _invoke_aiops_lambda(
+        LAMBDA_FETCH_LOGS,
+        {"filter_pattern": filter_pattern, "log_group_name": log_group_name, "hours_back": hours_back, "region": AWS_REGION},
+    )
+
+
+def fetch_metrics(metric_name: str = "pod_cpu_utilization", namespace: str = "boutique", hours_back: int = 1) -> dict:
+    """Retrieve Prometheus metrics (pod_cpu_utilization, pod_memory_utilization, pod_restarts, deployment_replicas_unavailable)."""
+    return _invoke_aiops_lambda(
+        LAMBDA_FETCH_METRICS,
+        {"metric_name": metric_name, "namespace": namespace, "hours_back": hours_back},
+    )
+
+
+def fetch_service_health(cluster_name: str = "eks-cluster", namespace: str = "boutique") -> dict:
+    """Check live health status of the EKS cluster, node groups, deployments, and crashing pods."""
+    return _invoke_aiops_lambda(
+        LAMBDA_FETCH_HEALTH,
+        {"cluster_name": cluster_name, "namespace": namespace},
+    )
+
+
+KIRA_SYSTEM_PROMPT = (
+    "You are Kira, a senior Site Reliability Engineer managing an AWS EKS microservices platform "
+    "(namespace: boutique, cluster: eks-cluster). Never guess — always call your tools "
+    "(fetch_logs, fetch_metrics, fetch_service_health) first, cite specific log lines, pod names, "
+    "or metric values, and respond with Root Cause, Evidence, Immediate Fix, and Prevention."
+)
+
+
+def invoke_gemini_agent(prompt: str) -> str:
+    """Run Kira via Gemini API with automatic AWS Lambda tool calling."""
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    history = "\n".join(
+        f"{m['role'].upper()}: {m['content']}" for m in st.session_state.messages[-6:]
+    )
+    full_prompt = f"{history}\nUSER: {prompt}" if history else prompt
+
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=full_prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=KIRA_SYSTEM_PROMPT,
+            tools=[fetch_logs, fetch_metrics, fetch_service_health],
+            temperature=0.2,
+        ),
+    )
+    return response.text or "No response returned from Gemini."
+
+
+def invoke_agent(prompt: str) -> str:
+    """Send a message to Gemini (preferred if GEMINI_API_KEY is set) or Bedrock Agent."""
     try:
+        if use_gemini:
+            return invoke_gemini_agent(prompt)
+
+        client = get_bedrock_client()
         response = client.invoke_agent(
             agentId=AGENT_ID,
             agentAliasId=AGENT_ALIAS_ID,
@@ -221,19 +314,19 @@ if not config_ok:
     </div>
     """, unsafe_allow_html=True)
 
-    st.error("Missing Bedrock agent settings. Create a `.env` file with at least:")
-    st.code("""AWS_REGION=us-east-1
-BEDROCK_AGENT_ID=your_agent_id
-BEDROCK_AGENT_ALIAS_ID=TSTALIASID
+    st.error("Missing AI settings. Create a `.env` file with either `GEMINI_API_KEY` or Bedrock agent settings:")
+    st.code("""AWS_REGION=ap-southeast-2
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash
 
-# Optional (omit to use AWS CLI profile / SSO / role):
-# AWS_ACCESS_KEY_ID=...
-# AWS_SECRET_ACCESS_KEY=...
-# AWS_SESSION_TOKEN=...  # only for temporary credentials""", language="bash")
+# Or use AWS Bedrock instead:
+# BEDROCK_AGENT_ID=your_agent_id
+# BEDROCK_AGENT_ALIAS_ID=TSTALIASID""", language="bash")
     st.stop()
 
 
 # --- Status Bar ---
+agent_label = f"Gemini ({GEMINI_MODEL})" if use_gemini else f"Bedrock ({AGENT_ID})"
 st.markdown(f"""
 <div class="status-bar">
     <div class="status-dot"></div>
@@ -243,7 +336,7 @@ st.markdown(f"""
     <span style="color: #2a3040;">|</span>
     <span style="color: #5a6270;">Region: {AWS_REGION}</span>
     <span style="color: #2a3040;">|</span>
-    <span style="color: #5a6270;">Agent: {AGENT_ID}</span>
+    <span style="color: #5a6270;">Engine: {agent_label}</span>
 </div>
 """, unsafe_allow_html=True)
 
