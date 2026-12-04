@@ -2,6 +2,8 @@
 
 A complete end-to-end cloud-native project combining a **7-service e-commerce application**, **Terraform IaC**, **DevSecOps CI/CD** (GitHub Actions, SonarQube, Trivy), **GitOps on AWS EKS** (ArgoCD + Kustomize), **Observability & Email Alerting** (Prometheus, Grafana, Alertmanager, Fluent Bit), and an **AIOps Assistant ("Kira")** powered by **Gemini API / AWS Bedrock + AWS Lambda**.
 
+![Entire Pipeline Overview](Readme_ss/Entire_pipeline_overview.webp)
+
 ---
 
 ## How the Whole System Works (Simple Flow)
