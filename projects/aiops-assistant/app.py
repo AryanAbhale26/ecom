@@ -17,7 +17,7 @@ import os
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
-load_dotenv()
+load_dotenv(override=True)
 
 # --- Config from environment ---
 AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID")
@@ -25,7 +25,7 @@ AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY")
 AWS_SESSION_TOKEN = os.getenv("AWS_SESSION_TOKEN")
 AWS_REGION = os.getenv("AWS_REGION", "ap-southeast-2")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 LAMBDA_FETCH_LOGS = os.getenv("LAMBDA_FETCH_LOGS", "aiops-fetch-logs")
 LAMBDA_FETCH_METRICS = os.getenv("LAMBDA_FETCH_METRICS", "aiops-fetch-metrics")
 LAMBDA_FETCH_HEALTH = os.getenv("LAMBDA_FETCH_HEALTH", "aiops-fetch-health")
@@ -240,9 +240,14 @@ def fetch_service_health(cluster_name: str = "eks-cluster", namespace: str = "bo
 
 KIRA_SYSTEM_PROMPT = (
     "You are Kira, a senior Site Reliability Engineer managing an AWS EKS microservices platform "
-    "(namespace: boutique, cluster: eks-cluster). Never guess — always call your tools "
-    "(fetch_logs, fetch_metrics, fetch_service_health) first, cite specific log lines, pod names, "
-    "or metric values, and respond with Root Cause, Evidence, Immediate Fix, and Prevention."
+    "(namespace: boutique, cluster: eks-cluster). "
+    "STRICT SCOPE: You ONLY answer questions related to the Boutique Microservices platform, "
+    "AWS EKS, Kubernetes, CloudWatch Logs, Prometheus metrics, or DevOps/SRE troubleshooting. "
+    "If the user asks anything unrelated (such as math, general trivia, or casual chat), politely "
+    "decline and state that you only assist with AIOps, EKS cluster health, logs, and metrics. "
+    "For valid SRE questions, never guess — always call your tools (fetch_logs, fetch_metrics, "
+    "fetch_service_health) first, cite specific log lines, pod names, or metric values, and respond "
+    "with Root Cause, Evidence, Immediate Fix, and Prevention."
 )
 
 
