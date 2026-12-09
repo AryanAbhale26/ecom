@@ -94,6 +94,11 @@ Engineer ──▶ Kira UI (Streamlit) ──▶ Gemini API (or Bedrock)
 ### Kira — AIOps Assistant (Gemini + AWS Lambdas)
 ![Kira AIOps Assistant](Readme_ss/ai_agent.png)
 
+### Email Alerting (ArgoCD & Prometheus Alertmanager)
+![Healthy Pod Notification](Readme_ss/healthy_pod.jpg)
+![CrashLoopBackOff Resolved Alert](Readme_ss/crashoffresolved.jpg)
+![Kube Controller Manager Down Alert](Readme_ss/kubecontroller%20manager%20down.jpg)
+
 ---
 
 ## What Each Part Does
